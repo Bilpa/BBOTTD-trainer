@@ -85,7 +85,14 @@ fun BlackjackScreen(
             modifier = Modifier.widthIn(max = TableMaxWidth).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Header(game, onAction, onBack)
+            Header(state, onAction, onBack)
+            state.saveError?.let { error ->
+                Text(
+                    text = "The chip count could not be saved: $error",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             Table {
                 HandArea(
                     title = "Dealer",
@@ -142,7 +149,8 @@ private fun Table(content: @Composable () -> Unit) {
  * the only way on.
  */
 @Composable
-private fun Header(game: BlackjackGame, onAction: (BlackjackAction) -> Unit, onBack: () -> Unit) {
+private fun Header(state: BlackjackUiState, onAction: (BlackjackAction) -> Unit, onBack: () -> Unit) {
+    val game = state.game
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -160,7 +168,10 @@ private fun Header(game: BlackjackGame, onAction: (BlackjackAction) -> Unit, onB
         }
         Text("Blackjack", style = MaterialTheme.typography.headlineSmall)
         Column {
-            Text("Chips: ${game.chips}", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = if (state.isLoading) "Chips: …" else "Chips: ${game.chips}",
+                style = MaterialTheme.typography.titleMedium,
+            )
             if (game.bet > 0) {
                 Text(
                     "Bet: ${game.bet}",
@@ -344,6 +355,6 @@ private fun BetSelector(state: BlackjackUiState, onAction: (BlackjackAction) -> 
     }
     Button(
         onClick = { onAction(BlackjackAction.PlaceBet) },
-        enabled = game.canPlaceBet(bet),
+        enabled = !state.isLoading && game.canPlaceBet(bet),
     ) { Text("Place bet") }
 }

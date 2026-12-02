@@ -5,7 +5,8 @@ import kotlin.math.absoluteValue
 /** The status line on the table: what to do now, or how the round ended. */
 fun statusText(game: BlackjackGame): String =
     when (game.phase) {
-        RoundPhase.Betting -> "Place your bet."
+        RoundPhase.Betting ->
+            if (game.isGameOver) "You are out of chips. Start a new game." else "Place your bet."
         RoundPhase.PlayerTurn -> turnText(game)
         RoundPhase.Finished -> {
             val result = game.hands.singleOrNull()?.let(::singleHandResultText) ?: splitResultText(game)

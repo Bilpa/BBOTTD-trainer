@@ -1,5 +1,4 @@
 package org.example.bbottd_trainer.blackjack
-
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,11 +13,7 @@ import org.example.bbottd_trainer.blackjack.Rank.TEN
 
 class BlackjackStateHolderTest {
 
-    private fun holder(seed: Int = 1) = BlackjackStateHolder(Random(seed))
-
-    private val BlackjackStateHolder.current: BlackjackUiState get() = state.value
-
-    private fun BlackjackStateHolder.send(vararg actions: BlackjackAction) = actions.forEach(::onAction)
+    private fun holder(seed: Int = 1) = testBlackjackHolder(seed = seed)
 
     @Test
     fun startsWithANewGameAndTheDefaultBet() {

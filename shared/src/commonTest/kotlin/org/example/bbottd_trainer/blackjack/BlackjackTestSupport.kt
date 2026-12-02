@@ -1,6 +1,9 @@
 package org.example.bbottd_trainer.blackjack
 
+import kotlin.random.Random
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 // Helpers shared by the Blackjack tests.
 
@@ -49,3 +52,17 @@ fun dealtGame(
     BlackjackGame.newGame()
         .copy(chips = chips)
         .placeBet(bet, stackedDeck(player, dealer, then))
+
+/**
+ * A Blackjack state holder whose loading and saving finish before each call returns: the
+ * in-memory store never suspends, and the unconfined dispatcher runs launched coroutines at once.
+ */
+fun testBlackjackHolder(
+    chipStore: BlackjackChipStore = UnsavedBlackjackChips,
+    seed: Int = 1,
+): BlackjackStateHolder =
+    BlackjackStateHolder(chipStore, CoroutineScope(Dispatchers.Unconfined), Random(seed))
+
+fun BlackjackStateHolder.send(vararg actions: BlackjackAction) = actions.forEach(::onAction)
+
+val BlackjackStateHolder.current: BlackjackUiState get() = state.value

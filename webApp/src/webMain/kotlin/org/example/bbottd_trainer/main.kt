@@ -27,6 +27,6 @@ fun main() {
     ComposeViewport {
         val holder = rememberBoardStateHolder(store, files)
         SideEffect { stateHolder = holder }
-        App(holder)
+        App(holder, store)
     }
 }

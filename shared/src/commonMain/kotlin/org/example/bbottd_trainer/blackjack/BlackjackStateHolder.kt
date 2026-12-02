@@ -1,9 +1,13 @@
 package org.example.bbottd_trainer.blackjack
 
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
  * Everything the Blackjack screen renders: the [game] and the bet the player is choosing.
@@ -11,10 +15,15 @@ import kotlinx.coroutines.flow.asStateFlow
  * @property betAmount the bet shown in the bet selector. While betting it is between
  *   [BlackjackGame.MIN_BET] and the chips held (or the minimum when the player has fewer chips);
  *   it is kept through a round and lowered for the next one if the chips no longer cover it.
+ * @property isLoading the remembered chip count is still being read; actions are ignored until
+ *   it is.
+ * @property saveError why the chip count could not be saved last time, if it could not.
  */
 data class BlackjackUiState(
     val game: BlackjackGame,
     val betAmount: Int,
+    val isLoading: Boolean = false,
+    val saveError: String? = null,
 )
 
 /** Explicit user actions sent from the Blackjack screen to [BlackjackStateHolder]. */
@@ -46,21 +55,51 @@ sealed interface BlackjackAction {
 
 /**
  * Holds the Blackjack screen's state and exposes it as a [StateFlow]. A plain class, like the
- * editor's state holder; it lives while the Blackjack screen is showing, and nothing is saved.
+ * editor's state holder; it lives while the Blackjack screen is showing.
  *
- * The rules are in [BlackjackGame]; this class only supplies a newly shuffled deck for each round
- * and keeps the chosen bet within what the player can afford.
+ * The rules are in [BlackjackGame]; this class supplies a newly shuffled deck for each round,
+ * keeps the chosen bet within what the player can afford, and remembers the chip count.
  *
+ * Chip count persistence:
+ * - At start the remembered count is loaded; without one, the game starts with
+ *   [BlackjackGame.STARTING_CHIPS]. Only [BlackjackAction.NewGame] resets it.
+ * - The count is saved whenever it changes, including when a bet is placed, since the stake
+ *   leaves the chips then. A round left unfinished (by leaving the screen or closing the app)
+ *   therefore forfeits its bet, so quitting cannot undo a losing hand.
+ * - The round itself is not saved; the game always reopens waiting for a bet.
+ *
+ * @param chipStore where the chip count is remembered.
+ * @param scope runs loading and saving. It should outlive the screen (the app's scope), so a
+ *   save started just before leaving still finishes.
  * @param random shuffles the decks; pass a seeded [Random] for repeatable games.
  */
-class BlackjackStateHolder(private val random: Random = Random.Default) {
+class BlackjackStateHolder(
+    private val chipStore: BlackjackChipStore,
+    private val scope: CoroutineScope,
+    private val random: Random = Random.Default,
+) {
     private val mutableState = MutableStateFlow(
-        BlackjackUiState(game = BlackjackGame.newGame(), betAmount = DEFAULT_BET),
+        BlackjackUiState(game = BlackjackGame.newGame(), betAmount = DEFAULT_BET, isLoading = true),
     )
 
     val state: StateFlow<BlackjackUiState> = mutableState.asStateFlow()
 
+    /** The last save started; each save waits for it, so saves finish in order. */
+    private var lastSave: Job? = null
+
+    init {
+        scope.launch {
+            val chips = chipStore.load() ?: BlackjackGame.STARTING_CHIPS
+            mutableState.update {
+                val game = BlackjackGame.resume(chips)
+                it.copy(game = game, betAmount = clampBet(it.betAmount, chips), isLoading = false)
+            }
+        }
+    }
+
     fun onAction(action: BlackjackAction) {
+        // Until the remembered chips are loaded, a bet would be taken from the wrong count.
+        if (state.value.isLoading) return
         val current = state.value
         val game = current.game
         val betting = game.phase == RoundPhase.Betting
@@ -91,6 +130,17 @@ class BlackjackStateHolder(private val random: Random = Random.Default) {
             } else {
                 next
             }
+        // A new game always saves, so it replaces the remembered count even when that was 100.
+        if (next.game.chips != game.chips || action == BlackjackAction.NewGame) saveChips(next.game.chips)
+    }
+
+    private fun saveChips(chips: Int) {
+        val previous = lastSave
+        lastSave = scope.launch {
+            previous?.join()
+            val error = chipStore.save(chips)
+            mutableState.update { it.copy(saveError = error) }
+        }
     }
 
     companion object {

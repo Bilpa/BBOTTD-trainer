@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
         val store = androidTextStore(applicationContext)
         setContent {
             // Dugouts start hidden on Android because of limited screen space.
-            App(rememberBoardStateHolder(store, rememberAndroidSetupFiles(), dugoutsVisibleByDefault = false))
+            App(rememberBoardStateHolder(store, rememberAndroidSetupFiles(), dugoutsVisibleByDefault = false), store)
         }
     }
 }
@@ -28,5 +28,5 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppAndroidPreview() {
     val store = remember { InMemoryTextStore() }
-    App(rememberBoardStateHolder(store, UnavailableSetupFiles, dugoutsVisibleByDefault = false))
+    App(rememberBoardStateHolder(store, UnavailableSetupFiles, dugoutsVisibleByDefault = false), store)
 }

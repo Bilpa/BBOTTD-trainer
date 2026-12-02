@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import org.example.bbottd_trainer.blackjack.BlackjackScreen
 import org.example.bbottd_trainer.blackjack.BlackjackStateHolder
+import org.example.bbottd_trainer.blackjack.StoredBlackjackChips
 import org.example.bbottd_trainer.data.SetupFiles
 import org.example.bbottd_trainer.data.StoredEditorPreferences
 import org.example.bbottd_trainer.data.StoredSetupRepository
@@ -35,7 +36,9 @@ enum class AppScreen {
  * Shared root composable used by the Android, desktop and web entry points.
  *
  * Each entry point creates the [stateHolder] (see [rememberBoardStateHolder]) with its platform's
- * storage, so it can also send app-level actions such as a close request.
+ * storage, so it can also send app-level actions such as a close request. [store] is that same
+ * platform storage; minigames keep their remembered values (such as the Blackjack chip count) in
+ * it.
  *
  * The theme is the user's remembered choice, or the system's light/dark setting if there is none.
  *
@@ -44,10 +47,12 @@ enum class AppScreen {
  * holder lives only while its screen shows, so leaving it ends the round.
  */
 @Composable
-fun App(stateHolder: BoardStateHolder) {
+fun App(stateHolder: BoardStateHolder, store: TextStore) {
     val state by stateHolder.state.collectAsState()
     val darkTheme = state.darkTheme ?: isSystemInDarkTheme()
     var screen by remember { mutableStateOf(AppScreen.EDITOR) }
+    // Outlives the minigame screens, so a save started just before leaving one still finishes.
+    val appScope = rememberCoroutineScope()
 
     // The "Save changes?" prompt belongs to the editor screen. A close request during a minigame
     // can raise it, so go back to the editor where it can be answered.
@@ -68,7 +73,7 @@ fun App(stateHolder: BoardStateHolder) {
                     modifier = contentModifier,
                 )
                 AppScreen.BLACKJACK -> {
-                    val blackjack = remember { BlackjackStateHolder() }
+                    val blackjack = remember { BlackjackStateHolder(StoredBlackjackChips(store), appScope) }
                     val blackjackState by blackjack.state.collectAsState()
                     BlackjackScreen(
                         state = blackjackState,

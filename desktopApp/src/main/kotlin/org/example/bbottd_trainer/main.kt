@@ -42,6 +42,6 @@ fun main() = application {
         ),
     ) {
         SideEffect { appWindow.set(window) }
-        App(stateHolder)
+        App(stateHolder, store)
     }
 }

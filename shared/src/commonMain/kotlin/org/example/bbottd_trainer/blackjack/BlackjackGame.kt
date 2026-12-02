@@ -102,9 +102,12 @@ data class BlackjackGame(
     val activeHand: PlayerHand?
         get() = if (phase == RoundPhase.PlayerTurn) hands.getOrNull(activeHandIndex) else null
 
-    /** The round is over and the player cannot afford the minimum bet; only a new game is left. */
+    /**
+     * The player cannot afford the minimum bet and no round is being played; only a new game is
+     * left. This can also be the case while betting, when the game resumes with too few chips.
+     */
     val isGameOver: Boolean
-        get() = phase == RoundPhase.Finished && chips < MIN_BET
+        get() = phase != RoundPhase.PlayerTurn && chips < MIN_BET
 
     /** The dealer's second card stays face down until the player's turn ends. */
     val isDealerHoleCardHidden: Boolean
@@ -282,6 +285,9 @@ data class BlackjackGame(
 
         /** A new game: [STARTING_CHIPS] chips, waiting for the first bet. */
         fun newGame(): BlackjackGame = startRound(STARTING_CHIPS)
+
+        /** A game continued with remembered [chips], waiting for a bet. */
+        fun resume(chips: Int): BlackjackGame = startRound(chips.coerceAtLeast(0))
 
         private fun startRound(chips: Int): BlackjackGame =
             BlackjackGame(
