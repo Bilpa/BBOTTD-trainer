@@ -17,14 +17,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +49,15 @@ private val CardFaceColor = Color(0xFFFAFAFA)
 private val CardEdge = Color(0xFF9E9E9E)
 private val RedSuit = Color(0xFFC62828)
 private val BlackSuit = Color(0xFF212121)
+
+// The table looks the same in both themes: green felt, a wooden rail, light text.
+private val TableShape = RoundedCornerShape(28.dp)
+private val TableRailWidth = 8.dp
+private val TableRail = Color(0xFF5D4037)
+private val FeltCentre = Color(0xFF2E7D4F)
+private val FeltEdge = Color(0xFF1B5E37)
+private val FeltText = Color(0xFFF1F8E9)
+private val FeltPrint = Color(0xFFE6C76A)
 
 /**
  * The Blackjack screen: the dealer's and the player's hands, the chips, a status line, and the
@@ -73,28 +85,58 @@ fun BlackjackScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Header(game, onBack)
-            HandArea(
-                title = "Dealer",
-                score = if (game.dealerHand.cards.isEmpty()) null else visibleDealerScore(game),
-                cards = game.dealerHand.cards,
-                hiddenIndex = if (game.isDealerHoleCardHidden) 1 else null,
-            )
-            HandArea(
-                title = "You",
-                score = if (game.playerHand.cards.isEmpty()) null else game.playerHand.score,
-                cards = game.playerHand.cards,
-                hiddenIndex = null,
-            )
-            Text(
-                text = statusText(game),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
+            Table {
+                HandArea(
+                    title = "Dealer",
+                    score = if (game.dealerHand.cards.isEmpty()) null else visibleDealerScore(game),
+                    cards = game.dealerHand.cards,
+                    hiddenIndex = if (game.isDealerHoleCardHidden) 1 else null,
+                )
+                Text(
+                    text = "BLACKJACK PAYS 3 TO 2",
+                    color = FeltPrint,
+                    style = MaterialTheme.typography.labelLarge,
+                    letterSpacing = 2.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
+                )
+                HandArea(
+                    title = "You",
+                    score = if (game.playerHand.cards.isEmpty()) null else game.playerHand.score,
+                    cards = game.playerHand.cards,
+                    hiddenIndex = null,
+                )
+                Text(
+                    text = statusText(game),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
             Controls(state, onAction)
         }
+    }
+}
+
+/**
+ * The table: green felt inside a wooden rail, the same in both themes. Text on it defaults to a
+ * light colour. The buttons stay off the felt, so they keep the theme's colours and contrast.
+ */
+@Composable
+private fun Table(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(TableShape)
+            .background(Brush.radialGradient(listOf(FeltCentre, FeltEdge)))
+            .border(TableRailWidth, TableRail, TableShape)
+            .padding(horizontal = 24.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides FeltText) { content() }
     }
 }
 
