@@ -58,6 +58,7 @@ private val FeltCentre = Color(0xFF2E7D4F)
 private val FeltEdge = Color(0xFF1B5E37)
 private val FeltText = Color(0xFFF1F8E9)
 private val FeltPrint = Color(0xFFE6C76A)
+private val ActiveHandShape = RoundedCornerShape(10.dp)
 
 /**
  * The Blackjack screen: the dealer's and the player's hands, the chips, a status line, and the
@@ -84,7 +85,7 @@ fun BlackjackScreen(
             modifier = Modifier.widthIn(max = TableMaxWidth).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Header(game, onBack)
+            Header(game, onAction, onBack)
             Table {
                 HandArea(
                     title = "Dealer",
@@ -100,12 +101,7 @@ fun BlackjackScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
                 )
-                HandArea(
-                    title = "You",
-                    score = if (game.playerHand.cards.isEmpty()) null else game.playerHand.score,
-                    cards = game.playerHand.cards,
-                    hiddenIndex = null,
-                )
+                PlayerHands(game)
                 Text(
                     text = statusText(game),
                     style = MaterialTheme.typography.titleMedium,
@@ -140,15 +136,28 @@ private fun Table(content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * The top bar: Back to editor and New game, the title, and the chips. New game is always
+ * available; it is the filled, prominent button once the player is out of chips, since it is then
+ * the only way on.
+ */
 @Composable
-private fun Header(game: BlackjackGame, onBack: () -> Unit) {
+private fun Header(game: BlackjackGame, onAction: (BlackjackAction) -> Unit, onBack: () -> Unit) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        OutlinedButton(onClick = onBack) { Text("Back to editor") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onBack) { Text("Back to editor") }
+            val startNewGame = { onAction(BlackjackAction.NewGame) }
+            if (game.isGameOver) {
+                Button(onClick = startNewGame) { Text("New game") }
+            } else {
+                OutlinedButton(onClick = startNewGame) { Text("New game") }
+            }
+        }
         Text("Blackjack", style = MaterialTheme.typography.headlineSmall)
         Column {
             Text("Chips: ${game.chips}", style = MaterialTheme.typography.titleMedium)
@@ -164,16 +173,57 @@ private fun Header(game: BlackjackGame, onBack: () -> Unit) {
 }
 
 /**
- * One side of the table: its name, its score (as far as it is visible) and its cards. The card at
- * [hiddenIndex], if any, is shown face down.
+ * The player's side of the table: one hand labelled "You", or after a split two hands side by
+ * side, each with its bet and, once settled, its result. The hand being played is outlined.
  */
 @Composable
-private fun HandArea(title: String, score: Int?, cards: List<Card>, hiddenIndex: Int?) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun PlayerHands(game: BlackjackGame) {
+    val hands = game.hands
+    if (hands.size <= 1) {
+        val hand = hands.firstOrNull()
+        HandArea(title = "You", score = hand?.cards?.score, cards = hand?.cards?.cards.orEmpty())
+        return
+    }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        hands.forEachIndexed { index, hand ->
+            val active = game.activeHand != null && index == game.activeHandIndex
+            HandArea(
+                title = "Hand ${index + 1}",
+                score = hand.cards.score,
+                cards = hand.cards.cards,
+                note = listOfNotNull("Bet ${hand.bet}", handResultLabel(hand)).joinToString(" · "),
+                modifier = Modifier
+                    .border(2.dp, if (active) FeltPrint else Color.Transparent, ActiveHandShape)
+                    .padding(10.dp),
+            )
+        }
+    }
+}
+
+/**
+ * One hand on the table: its name, its score (as far as it is visible), an optional [note] such
+ * as the bet and result, and its cards. The card at [hiddenIndex], if any, is shown face down.
+ */
+@Composable
+private fun HandArea(
+    title: String,
+    score: Int?,
+    cards: List<Card>,
+    hiddenIndex: Int? = null,
+    note: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = if (score == null) title else "$title: $score",
             style = MaterialTheme.typography.titleMedium,
         )
+        if (note != null) {
+            Text(text = note, color = FeltPrint, style = MaterialTheme.typography.bodyMedium)
+        }
         FlowRow(
             // Keeps the layout steady while there are no cards (during betting).
             modifier = Modifier.heightIn(min = CardHeight),
@@ -232,7 +282,7 @@ private fun CardBack() {
     )
 }
 
-/** The buttons for the current phase; Hit, Stand and Double exist only during the player's turn. */
+/** The buttons for the current phase; Hit, Stand, Double and Split exist only during the player's turn. */
 @Composable
 private fun Controls(state: BlackjackUiState, onAction: (BlackjackAction) -> Unit) {
     val game = state.game
@@ -251,14 +301,14 @@ private fun Controls(state: BlackjackUiState, onAction: (BlackjackAction) -> Uni
                     onClick = { onAction(BlackjackAction.Double) },
                     enabled = game.canDouble,
                 ) { Text("Double") }
+                OutlinedButton(
+                    onClick = { onAction(BlackjackAction.Split) },
+                    enabled = game.canSplit,
+                ) { Text("Split") }
             }
-            is RoundPhase.Finished -> {
-                if (game.canStartNextRound) {
-                    Button(onClick = { onAction(BlackjackAction.NextRound) }) { Text("Next round") }
-                    OutlinedButton(onClick = { onAction(BlackjackAction.NewGame) }) { Text("New game") }
-                } else {
-                    Button(onClick = { onAction(BlackjackAction.NewGame) }) { Text("New game") }
-                }
+            // New game is in the header; when the game is over it is the only way on.
+            RoundPhase.Finished -> if (game.canStartNextRound) {
+                Button(onClick = { onAction(BlackjackAction.NextRound) }) { Text("Next round") }
             }
         }
     }

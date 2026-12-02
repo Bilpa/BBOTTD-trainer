@@ -34,6 +34,9 @@ sealed interface BlackjackAction {
 
     data object Double : BlackjackAction
 
+    /** Split a pair into two hands, each with its own bet. */
+    data object Split : BlackjackAction
+
     /** Start another round with the current chips. */
     data object NextRound : BlackjackAction
 
@@ -76,6 +79,7 @@ class BlackjackStateHolder(private val random: Random = Random.Default) {
             BlackjackAction.Hit -> current.copy(game = game.hit())
             BlackjackAction.Stand -> current.copy(game = game.stand())
             BlackjackAction.Double -> current.copy(game = game.double())
+            BlackjackAction.Split -> current.copy(game = game.split())
             BlackjackAction.NextRound -> current.copy(game = game.nextRound())
             BlackjackAction.NewGame -> current.copy(game = BlackjackGame.newGame())
         }

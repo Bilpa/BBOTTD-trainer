@@ -3,7 +3,6 @@ package org.example.bbottd_trainer.blackjack
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import org.example.bbottd_trainer.blackjack.Rank.ACE
 import org.example.bbottd_trainer.blackjack.Rank.EIGHT
@@ -76,7 +75,7 @@ class BlackjackStateHolderTest {
         holder.send(BlackjackAction.PlaceBet)
         // Stand ends the round unless the deal already did (a natural).
         holder.send(BlackjackAction.Stand)
-        assertIs<RoundPhase.Finished>(holder.current.game.phase)
+        assertEquals(RoundPhase.Finished, holder.current.game.phase)
 
         val chips = holder.current.game.chips
         holder.send(BlackjackAction.NextRound)
@@ -97,8 +96,8 @@ class BlackjackStateHolderTest {
                 BlackjackAction.IncreaseBet
             })
             holder.send(BlackjackAction.PlaceBet, BlackjackAction.Stand)
-            val phase = holder.current.game.phase
-            if (phase is RoundPhase.Finished && phase.outcome == outcome) return holder
+            val game = holder.current.game
+            if (game.phase == RoundPhase.Finished && game.outcome == outcome) return holder
         }
         error("No seed below 1000 ends the first round in $outcome.")
     }
@@ -194,7 +193,7 @@ class BlackjackStateHolderTest {
     fun statusTextSaysWhenTheGameIsOver() {
         val game = dealtGame(listOf(TEN, SEVEN), listOf(TEN, EIGHT), bet = 10, chips = 10).stand()
 
-        assertEquals("Dealer wins. You lose 10 chips. You are out of chips.", statusText(game))
+        assertEquals("Dealer wins. You lose 10 chips. You are out of chips. Start a new game.", statusText(game))
     }
 
     @Test

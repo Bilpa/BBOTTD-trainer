@@ -107,7 +107,7 @@ class BlackjackGameTest {
 
         val next = game.hit()
 
-        assertEquals(RoundPhase.Finished(RoundOutcome.PLAYER_BUST, payout = 0), next.phase)
+        assertSettled(next, RoundOutcome.PLAYER_BUST, payout = 0)
         assertEquals(90, next.chips)
         // The dealer does not play after a player bust, even below 17.
         assertEquals(2, next.dealerHand.cards.size)
@@ -119,7 +119,7 @@ class BlackjackGameTest {
 
         val next = game.stand()
 
-        assertEquals(RoundPhase.Finished(RoundOutcome.PLAYER_WIN, payout = 20), next.phase)
+        assertSettled(next, RoundOutcome.PLAYER_WIN, payout = 20)
         assertEquals(110, next.chips)
     }
 
@@ -131,7 +131,7 @@ class BlackjackGameTest {
 
         assertEquals(20, next.bet)
         assertEquals(listOf(FIVE, SIX, TEN), next.playerHand.cards.map { it.rank })
-        assertEquals(RoundPhase.Finished(RoundOutcome.PLAYER_WIN, payout = 40), next.phase)
+        assertSettled(next, RoundOutcome.PLAYER_WIN, payout = 40)
         assertEquals(120, next.chips)
     }
 
@@ -141,7 +141,7 @@ class BlackjackGameTest {
 
         val next = game.double()
 
-        assertEquals(RoundPhase.Finished(RoundOutcome.PLAYER_BUST, payout = 0), next.phase)
+        assertSettled(next, RoundOutcome.PLAYER_BUST, payout = 0)
         assertEquals(80, next.chips)
     }
 
@@ -221,7 +221,7 @@ class BlackjackGameTest {
         val next = dealtGame(player = listOf(TEN, NINE), dealer = listOf(ACE, SIX)).stand()
 
         assertEquals(2, next.dealerHand.cards.size)
-        assertEquals(RoundOutcome.PLAYER_WIN, (next.phase as RoundPhase.Finished).outcome)
+        assertEquals(RoundOutcome.PLAYER_WIN, next.outcome)
     }
 
     @Test
@@ -236,7 +236,7 @@ class BlackjackGameTest {
         val next = game.stand()
 
         assertEquals(18, next.dealerHand.score)
-        assertEquals(RoundOutcome.DEALER_WIN, (next.phase as RoundPhase.Finished).outcome)
+        assertEquals(RoundOutcome.DEALER_WIN, next.outcome)
     }
 
     // --- Results ---------------------------------------------------------------------------
@@ -247,7 +247,7 @@ class BlackjackGameTest {
 
         val next = game.stand()
 
-        assertEquals(RoundPhase.Finished(RoundOutcome.DEALER_BUST, payout = 20), next.phase)
+        assertSettled(next, RoundOutcome.DEALER_BUST, payout = 20)
         assertEquals(110, next.chips)
     }
 
@@ -255,7 +255,7 @@ class BlackjackGameTest {
     fun aLowerScoreThanTheDealerLoses() {
         val next = dealtGame(player = listOf(TEN, SEVEN), dealer = listOf(TEN, EIGHT)).stand()
 
-        assertEquals(RoundPhase.Finished(RoundOutcome.DEALER_WIN, payout = 0), next.phase)
+        assertSettled(next, RoundOutcome.DEALER_WIN, payout = 0)
         assertEquals(90, next.chips)
     }
 
@@ -263,7 +263,7 @@ class BlackjackGameTest {
     fun equalScoresAreAPushThatReturnsTheBet() {
         val next = dealtGame(player = listOf(TEN, EIGHT), dealer = listOf(JACK, EIGHT)).stand()
 
-        assertEquals(RoundPhase.Finished(RoundOutcome.PUSH, payout = 10), next.phase)
+        assertSettled(next, RoundOutcome.PUSH, payout = 10)
         assertEquals(100, next.chips)
     }
 
@@ -271,7 +271,7 @@ class BlackjackGameTest {
     fun aPlayerNaturalIsSettledAtOnceAndPaysThreeToTwo() {
         val game = dealtGame(player = listOf(ACE, KING), dealer = listOf(TEN, SIX), bet = 10)
 
-        assertEquals(RoundPhase.Finished(RoundOutcome.PLAYER_BLACKJACK, payout = 25), game.phase)
+        assertSettled(game, RoundOutcome.PLAYER_BLACKJACK, payout = 25)
         assertEquals(115, game.chips)
         assertFalse(game.isDealerHoleCardHidden, "the dealer's card is revealed")
         assertEquals(2, game.dealerHand.cards.size, "the dealer does not draw")
@@ -282,7 +282,7 @@ class BlackjackGameTest {
         val game = dealtGame(player = listOf(ACE, KING), dealer = listOf(TEN, SIX), bet = 5)
 
         // 5 back plus 7.5 rounded down.
-        assertEquals(RoundPhase.Finished(RoundOutcome.PLAYER_BLACKJACK, payout = 12), game.phase)
+        assertSettled(game, RoundOutcome.PLAYER_BLACKJACK, payout = 12)
         assertEquals(107, game.chips)
     }
 
@@ -290,7 +290,7 @@ class BlackjackGameTest {
     fun aDealerNaturalIsSettledAtOnceAndLoses() {
         val game = dealtGame(player = listOf(TEN, NINE), dealer = listOf(ACE, QUEEN))
 
-        assertEquals(RoundPhase.Finished(RoundOutcome.DEALER_BLACKJACK, payout = 0), game.phase)
+        assertSettled(game, RoundOutcome.DEALER_BLACKJACK, payout = 0)
         assertEquals(90, game.chips)
         assertFalse(game.canHit)
     }
@@ -299,7 +299,7 @@ class BlackjackGameTest {
     fun twoNaturalsAreAPush() {
         val game = dealtGame(player = listOf(ACE, KING), dealer = listOf(QUEEN, ACE))
 
-        assertEquals(RoundPhase.Finished(RoundOutcome.PUSH, payout = 10), game.phase)
+        assertSettled(game, RoundOutcome.PUSH, payout = 10)
         assertEquals(100, game.chips)
     }
 
@@ -308,7 +308,7 @@ class BlackjackGameTest {
         // The player's natural is settled before the dealer could draw to 21.
         val game = dealtGame(player = listOf(KING, ACE), dealer = listOf(TEN, SIX), then = listOf(FIVE))
 
-        assertEquals(RoundOutcome.PLAYER_BLACKJACK, (game.phase as RoundPhase.Finished).outcome)
+        assertEquals(RoundOutcome.PLAYER_BLACKJACK, game.outcome)
     }
 
     @Test
@@ -321,7 +321,7 @@ class BlackjackGameTest {
 
         val next = game.hit().stand()
 
-        assertEquals(RoundPhase.Finished(RoundOutcome.PUSH, payout = 10), next.phase)
+        assertSettled(next, RoundOutcome.PUSH, payout = 10)
     }
 
     // --- Completed rounds and new rounds ---------------------------------------------------

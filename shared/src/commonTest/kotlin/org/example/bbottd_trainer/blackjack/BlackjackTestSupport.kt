@@ -1,5 +1,7 @@
 package org.example.bbottd_trainer.blackjack
 
+import kotlin.test.assertEquals
+
 // Helpers shared by the Blackjack tests.
 
 /** A card of [rank]; the suit does not matter to the rules, so it defaults to spades. */
@@ -16,6 +18,24 @@ fun stackedDeck(player: List<Rank>, dealer: List<Rank>, then: List<Rank> = empty
     require(player.size == 2 && dealer.size == 2) { "Each side is dealt exactly two cards." }
     val order = listOf(player[0], dealer[0], player[1], dealer[1]) + then
     return Deck(order.map { card(it) })
+}
+
+/** The cards of the only hand (no cards while betting). For rounds without a split. */
+val BlackjackGame.playerHand: Hand
+    get() = when (hands.size) {
+        0 -> Hand.EMPTY
+        1 -> hands[0].cards
+        else -> error("The round has ${hands.size} hands; use hands[i].")
+    }
+
+/** The outcome of the only hand, once settled. For rounds without a split. */
+val BlackjackGame.outcome: RoundOutcome?
+    get() = hands.single().result?.outcome
+
+/** Asserts that a round without a split is finished with [outcome] and [payout]. */
+fun assertSettled(game: BlackjackGame, outcome: RoundOutcome, payout: Int) {
+    assertEquals(RoundPhase.Finished, game.phase)
+    assertEquals(HandResult(outcome, payout), game.hands.single().result)
 }
 
 /** A game whose round has just been dealt from a stacked deck (see [stackedDeck]). */
