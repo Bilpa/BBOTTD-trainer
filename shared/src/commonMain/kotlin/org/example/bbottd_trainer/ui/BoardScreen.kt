@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import org.example.bbottd_trainer.AppScreen
 import org.example.bbottd_trainer.domain.Team
 import org.example.bbottd_trainer.presentation.BoardAction
 import org.example.bbottd_trainer.presentation.BoardUiState
@@ -74,12 +75,15 @@ private val DraggedTokenSize = 32.dp
  * Renders [state] and reports clicks, taps and keys through [onAction]; it never changes state
  * itself. Messages from the state holder are shown in a snackbar. Escape, a right-click on an
  * empty pitch cell and a click outside the pitch clear the selection.
+ *
+ * [onOpenScreen] switches to another screen, such as a minigame from the toolbar's Minigames menu.
  */
 @Composable
 fun BoardScreen(
     state: BoardUiState,
     darkTheme: Boolean,
     onAction: (BoardAction) -> Unit,
+    onOpenScreen: (AppScreen) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val setup = state.setup
@@ -138,7 +142,7 @@ fun BoardScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            EditorToolbar(state, darkTheme, onAction)
+            EditorToolbar(state, darkTheme, onAction, onOpenScreen)
 
             Row(
                 modifier = Modifier

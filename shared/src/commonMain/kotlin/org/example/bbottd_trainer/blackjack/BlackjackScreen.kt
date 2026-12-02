@@ -1,0 +1,257 @@
+package org.example.bbottd_trainer.blackjack
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val CardWidth = 64.dp
+private val CardHeight = 92.dp
+private val CardShape = RoundedCornerShape(6.dp)
+private val TableMaxWidth = 720.dp
+
+// Cards look like real cards (white, with red and black suits) in both themes.
+private val CardFaceColor = Color(0xFFFAFAFA)
+private val CardEdge = Color(0xFF9E9E9E)
+private val RedSuit = Color(0xFFC62828)
+private val BlackSuit = Color(0xFF212121)
+
+/**
+ * The Blackjack screen: the dealer's and the player's hands, the chips, a status line, and the
+ * controls for the current phase. [onBack] returns to the editor.
+ *
+ * Renders [state] and reports buttons through [onAction]; the rules are in [BlackjackGame].
+ */
+@Composable
+fun BlackjackScreen(
+    state: BlackjackUiState,
+    onAction: (BlackjackAction) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val game = state.game
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            modifier = Modifier.widthIn(max = TableMaxWidth).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Header(game, onBack)
+            HandArea(
+                title = "Dealer",
+                score = if (game.dealerHand.cards.isEmpty()) null else visibleDealerScore(game),
+                cards = game.dealerHand.cards,
+                hiddenIndex = if (game.isDealerHoleCardHidden) 1 else null,
+            )
+            HandArea(
+                title = "You",
+                score = if (game.playerHand.cards.isEmpty()) null else game.playerHand.score,
+                cards = game.playerHand.cards,
+                hiddenIndex = null,
+            )
+            Text(
+                text = statusText(game),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            Controls(state, onAction)
+        }
+    }
+}
+
+@Composable
+private fun Header(game: BlackjackGame, onBack: () -> Unit) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedButton(onClick = onBack) { Text("Back to editor") }
+        Text("Blackjack", style = MaterialTheme.typography.headlineSmall)
+        Column {
+            Text("Chips: ${game.chips}", style = MaterialTheme.typography.titleMedium)
+            if (game.bet > 0) {
+                Text(
+                    "Bet: ${game.bet}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * One side of the table: its name, its score (as far as it is visible) and its cards. The card at
+ * [hiddenIndex], if any, is shown face down.
+ */
+@Composable
+private fun HandArea(title: String, score: Int?, cards: List<Card>, hiddenIndex: Int?) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = if (score == null) title else "$title: $score",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        FlowRow(
+            // Keeps the layout steady while there are no cards (during betting).
+            modifier = Modifier.heightIn(min = CardHeight),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            cards.forEachIndexed { index, card ->
+                if (index == hiddenIndex) CardBack() else CardFace(card)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardFace(card: Card) {
+    val suitColor = if (card.suit.isRed) RedSuit else BlackSuit
+    Box(
+        modifier = Modifier
+            .size(CardWidth, CardHeight)
+            .clip(CardShape)
+            .background(CardFaceColor)
+            .border(1.dp, CardEdge, CardShape)
+            .clearAndSetSemantics { contentDescription = card.displayName },
+    ) {
+        Text(
+            text = "${card.rank.label}\n${card.suit.symbol}",
+            color = suitColor,
+            fontWeight = FontWeight.Bold,
+            fontSize = 16.sp,
+            lineHeight = 18.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 4.dp),
+        )
+        Text(
+            text = card.suit.symbol,
+            color = suitColor,
+            fontSize = 30.sp,
+            modifier = Modifier.align(Alignment.Center).padding(top = 14.dp),
+        )
+    }
+}
+
+@Composable
+private fun CardBack() {
+    val primary = MaterialTheme.colorScheme.primary
+    Box(
+        modifier = Modifier
+            .size(CardWidth, CardHeight)
+            .clip(CardShape)
+            .background(CardFaceColor)
+            .border(1.dp, CardEdge, CardShape)
+            .padding(5.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(primary)
+            .clearAndSetSemantics { contentDescription = "Hidden card" },
+    )
+}
+
+/** The buttons for the current phase; Hit, Stand and Double exist only during the player's turn. */
+@Composable
+private fun Controls(state: BlackjackUiState, onAction: (BlackjackAction) -> Unit) {
+    val game = state.game
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        when (game.phase) {
+            RoundPhase.Betting -> BetSelector(state, onAction)
+            RoundPhase.PlayerTurn -> {
+                Button(onClick = { onAction(BlackjackAction.Hit) }) { Text("Hit") }
+                Button(onClick = { onAction(BlackjackAction.Stand) }) { Text("Stand") }
+                OutlinedButton(
+                    onClick = { onAction(BlackjackAction.Double) },
+                    enabled = game.canDouble,
+                ) { Text("Double") }
+            }
+            is RoundPhase.Finished -> {
+                if (game.canStartNextRound) {
+                    Button(onClick = { onAction(BlackjackAction.NextRound) }) { Text("Next round") }
+                    OutlinedButton(onClick = { onAction(BlackjackAction.NewGame) }) { Text("New game") }
+                } else {
+                    Button(onClick = { onAction(BlackjackAction.NewGame) }) { Text("New game") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BetSelector(state: BlackjackUiState, onAction: (BlackjackAction) -> Unit) {
+    val game = state.game
+    val bet = state.betAmount
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedButton(
+            onClick = { onAction(BlackjackAction.DecreaseBet) },
+            enabled = bet > BlackjackGame.MIN_BET,
+        ) { Text("−${BlackjackStateHolder.BET_STEP}") }
+        Surface(
+            shape = RoundedCornerShape(4.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Text(
+                text = "Bet: $bet",
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(min = 88.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+        OutlinedButton(
+            onClick = { onAction(BlackjackAction.IncreaseBet) },
+            enabled = bet + BlackjackStateHolder.BET_STEP <= game.chips,
+        ) { Text("+${BlackjackStateHolder.BET_STEP}") }
+    }
+    Button(
+        onClick = { onAction(BlackjackAction.PlaceBet) },
+        enabled = game.canPlaceBet(bet),
+    ) { Text("Place bet") }
+}

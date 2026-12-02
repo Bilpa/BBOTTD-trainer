@@ -8,17 +8,28 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import org.example.bbottd_trainer.blackjack.BlackjackScreen
+import org.example.bbottd_trainer.blackjack.BlackjackStateHolder
 import org.example.bbottd_trainer.data.SetupFiles
 import org.example.bbottd_trainer.data.StoredEditorPreferences
 import org.example.bbottd_trainer.data.StoredSetupRepository
 import org.example.bbottd_trainer.data.TextStore
 import org.example.bbottd_trainer.presentation.BoardStateHolder
 import org.example.bbottd_trainer.ui.BoardScreen
+
+/** The screens of the app. The editor is the home screen; minigames are opened from its toolbar. */
+enum class AppScreen {
+    EDITOR,
+    BLACKJACK,
+}
 
 /**
  * Shared root composable used by the Android, desktop and web entry points.
@@ -27,20 +38,46 @@ import org.example.bbottd_trainer.ui.BoardScreen
  * storage, so it can also send app-level actions such as a close request.
  *
  * The theme is the user's remembered choice, or the system's light/dark setting if there is none.
+ *
+ * The current screen is plain UI state here; there is no navigation library. The editor's state
+ * holder outlives every screen, so the editor is unchanged after a minigame. A minigame's state
+ * holder lives only while its screen shows, so leaving it ends the round.
  */
 @Composable
 fun App(stateHolder: BoardStateHolder) {
     val state by stateHolder.state.collectAsState()
     val darkTheme = state.darkTheme ?: isSystemInDarkTheme()
+    var screen by remember { mutableStateOf(AppScreen.EDITOR) }
+
+    // The "Save changes?" prompt belongs to the editor screen. A close request during a minigame
+    // can raise it, so go back to the editor where it can be answered.
+    val promptShowing = state.unsavedChangesPrompt != null
+    LaunchedEffect(promptShowing) {
+        if (promptShowing) screen = AppScreen.EDITOR
+    }
 
     MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
         Surface(modifier = Modifier.fillMaxSize()) {
-            BoardScreen(
-                state = state,
-                darkTheme = darkTheme,
-                onAction = stateHolder::onAction,
-                modifier = Modifier.safeContentPadding(),
-            )
+            val contentModifier = Modifier.safeContentPadding()
+            when (screen) {
+                AppScreen.EDITOR -> BoardScreen(
+                    state = state,
+                    darkTheme = darkTheme,
+                    onAction = stateHolder::onAction,
+                    onOpenScreen = { screen = it },
+                    modifier = contentModifier,
+                )
+                AppScreen.BLACKJACK -> {
+                    val blackjack = remember { BlackjackStateHolder() }
+                    val blackjackState by blackjack.state.collectAsState()
+                    BlackjackScreen(
+                        state = blackjackState,
+                        onAction = blackjack::onAction,
+                        onBack = { screen = AppScreen.EDITOR },
+                        modifier = contentModifier,
+                    )
+                }
+            }
         }
     }
 }

@@ -20,20 +20,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.example.bbottd_trainer.AppScreen
 import org.example.bbottd_trainer.presentation.BoardAction
 import org.example.bbottd_trainer.presentation.BoardUiState
 
 private val NameBlockWidth = 220.dp
 
 /**
- * The bar above the board: the setup's name and save status, the File menu, and the dugout and
- * theme buttons. It wraps onto more lines on narrow screens.
+ * The bar above the board: the setup's name and save status, the File and Minigames menus, and
+ * the dugout and theme buttons. It wraps onto more lines on narrow screens.
  */
 @Composable
 fun EditorToolbar(
     state: BoardUiState,
     darkTheme: Boolean,
     onAction: (BoardAction) -> Unit,
+    onOpenScreen: (AppScreen) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Saving, opening and file transfers are disabled while storage is busy, so they cannot overlap.
@@ -61,6 +63,7 @@ fun EditorToolbar(
             )
         }
         FileMenu(storageIdle = storageIdle, onAction = onAction)
+        MinigamesMenu(onOpenScreen = onOpenScreen)
         OutlinedButton(onClick = { onAction(BoardAction.SetDugoutsVisible(!state.dugoutsVisible)) }) {
             Text(if (state.dugoutsVisible) "Hide dugouts" else "Show dugouts")
         }
@@ -110,6 +113,24 @@ private fun FileMenu(
                 expanded = false
                 onAction(BoardAction.ExportCurrentSetupRequested)
             }
+        }
+    }
+}
+
+/** The Minigames button and its menu, which opens a minigame's screen. */
+@Composable
+private fun MinigamesMenu(onOpenScreen: (AppScreen) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }) { Text("Minigames") }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("Blackjack") },
+                onClick = {
+                    expanded = false
+                    onOpenScreen(AppScreen.BLACKJACK)
+                },
+            )
         }
     }
 }
