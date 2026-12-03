@@ -131,6 +131,13 @@ private fun MinigamesMenu(onOpenScreen: (AppScreen) -> Unit) {
                     onOpenScreen(AppScreen.BLACKJACK)
                 },
             )
+            DropdownMenuItem(
+                text = { Text("Hookers") },
+                onClick = {
+                    expanded = false
+                    onOpenScreen(AppScreen.HOOKERS)
+                },
+            )
         }
     }
 }

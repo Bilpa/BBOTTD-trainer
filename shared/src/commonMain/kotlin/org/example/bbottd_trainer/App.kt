@@ -20,6 +20,8 @@ import org.example.bbottd_trainer.blackjack.BlackjackScreen
 import org.example.bbottd_trainer.blackjack.BlackjackStateHolder
 import org.example.bbottd_trainer.blackjack.StoredBlackjackChips
 import org.example.bbottd_trainer.data.SetupFiles
+import org.example.bbottd_trainer.hookers.HookersScreen
+import org.example.bbottd_trainer.hookers.HookersStateHolder
 import org.example.bbottd_trainer.data.StoredEditorPreferences
 import org.example.bbottd_trainer.data.StoredSetupRepository
 import org.example.bbottd_trainer.data.TextStore
@@ -30,6 +32,7 @@ import org.example.bbottd_trainer.ui.BoardScreen
 enum class AppScreen {
     EDITOR,
     BLACKJACK,
+    HOOKERS,
 }
 
 /**
@@ -78,6 +81,16 @@ fun App(stateHolder: BoardStateHolder, store: TextStore) {
                     BlackjackScreen(
                         state = blackjackState,
                         onAction = blackjack::onAction,
+                        onBack = { screen = AppScreen.EDITOR },
+                        modifier = contentModifier,
+                    )
+                }
+                AppScreen.HOOKERS -> {
+                    val hookers = remember { HookersStateHolder() }
+                    val hookersState by hookers.state.collectAsState()
+                    HookersScreen(
+                        state = hookersState,
+                        onAction = hookers::onAction,
                         onBack = { screen = AppScreen.EDITOR },
                         modifier = contentModifier,
                     )
