@@ -68,6 +68,8 @@ private val PlayfieldHeight = 480.dp
 private val PlayfieldShape = RoundedCornerShape(12.dp)
 private val HoldButtonHeight = 120.dp
 private val HoldButtonShape = RoundedCornerShape(16.dp)
+private val GoblinWidth = 130.dp
+private val GoblinMinScreenWidth = 500.dp
 
 // The water, the zone and the fish look the same in both themes.
 private val WaterTop = Color(0xFF4FC3F7)
@@ -137,23 +139,29 @@ fun HookersScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             // At most the playfield's height, less on a short window.
-            Row(
-                modifier = Modifier.weight(1f, fill = false).height(PlayfieldHeight),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Playfield(game, Modifier.width(PlayfieldWidth).fillMaxHeight())
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    RoundInfo(game)
-                    Spacer(Modifier.weight(1f))
-                    HoldButton(
-                        enabled = playing,
-                        held = state.holdingUp,
-                        onPress = { currentOnAction(HookersAction.PressUp) },
-                        onRelease = { currentOnAction(HookersAction.ReleaseUp) },
-                    )
+            BoxWithConstraints(modifier = Modifier.weight(1f, fill = false).height(PlayfieldHeight)) {
+                // The goblin only shows when there is room for it and the round info.
+                val showGoblin = maxWidth >= GoblinMinScreenWidth
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Playfield(game, Modifier.width(PlayfieldWidth).fillMaxHeight())
+                    // Drawn after the playfield, so its rod and line hang over the water.
+                    if (showGoblin) {
+                        FishingGoblin(Modifier.padding(top = 8.dp).width(GoblinWidth).height(GoblinWidth * 1.5f))
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        RoundInfo(game)
+                        Spacer(Modifier.weight(1f))
+                        HoldButton(
+                            enabled = playing,
+                            held = state.holdingUp,
+                            onPress = { currentOnAction(HookersAction.PressUp) },
+                            onRelease = { currentOnAction(HookersAction.ReleaseUp) },
+                        )
+                    }
                 }
             }
         }

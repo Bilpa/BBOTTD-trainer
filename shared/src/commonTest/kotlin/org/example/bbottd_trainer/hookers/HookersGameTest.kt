@@ -192,7 +192,8 @@ class HookersGameTest {
 
         val bursting = game.update(0.1, holdingUp = false, random = Random(12))
 
-        val burstSpeeds = alwaysBursts.fishSpeeds.start * 1.8..alwaysBursts.fishSpeeds.endInclusive * 1.8
+        val multiplier = alwaysBursts.fishBurstSpeedMultiplier
+        val burstSpeeds = alwaysBursts.fishSpeeds.start * multiplier..alwaysBursts.fishSpeeds.endInclusive * multiplier
         assertTrue(abs(bursting.fish.velocity) in burstSpeeds, "speed ${bursting.fish.velocity}")
         assertTrue(bursting.fish.timeToCourseChange in alwaysBursts.fishBurstTimes)
     }
