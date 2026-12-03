@@ -37,7 +37,7 @@ data class HookersConfig(
     val fishPauseChance: Double = 0.25,
     val fishPauseTimes: ClosedFloatingPointRange<Double> = 0.2..0.6,
     val fishBurstChance: Double = 0.2,
-    val fishBurstSpeedMultiplier: Double = 1.8,
+    val fishBurstSpeedMultiplier: Double = 2.8,
     val fishBurstTimes: ClosedFloatingPointRange<Double> = 0.2..0.5,
     val fishFleeChance: Double = 0.6,
     val zoneUpSpeed: Double = 180.0 / REFERENCE_PLAYFIELD_DP,
